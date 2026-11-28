@@ -2,6 +2,20 @@
 
 Each version has an English and a Spanish section. / Cada versión tiene una sección en inglés y otra en español.
 
+## [1.3.1] - 2026-11-28
+
+### English
+
+#### Fixes
+- Extracting an archive with a password hung in the background (bsdtar kept asking for the password). Now it is
+  handed to Archives, which asks for the password and shows the progress.
+
+### Español
+
+#### Correcciones
+- Extraer un comprimido con contraseña se quedaba colgado en segundo plano (bsdtar pedía la contraseña sin fin).
+  Ahora se pasa a Comprimidos, que pide la contraseña y muestra el progreso.
+
 ## [1.3.0] - 2026-11-25
 
 ### English
