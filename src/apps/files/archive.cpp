@@ -61,11 +61,17 @@ namespace okaru::files {
     return true;
   }
 
+  bool needsPassword(const std::string& error) { return error.contains("passphrase") || error.contains("encrypted"); }
+
   bool extractArchive(const std::string& archive, const std::string& folder, std::string& result, std::string& error) {
     const fs::path target = freePath(folder, archiveStem(fs::path(archive).filename().string()));
     std::error_code ec;
     fs::create_directories(target, ec);
-    const auto run = process::runSyncWithTimeout({"bsdtar", "-xf", archive, "-C", target.string()}, std::chrono::hours(2));
+    // Contraseña de relleno: sin ella bsdtar se queda pidiéndola por la terminal sin fin; así un cifrado falla y
+    // needsPassword() lo reconoce (los que no están cifrados la ignoran).
+    const auto run = process::runSyncWithTimeout(
+        {"bsdtar", "--passphrase", "okaru-sin-contrasena", "-xf", archive, "-C", target.string()}, std::chrono::hours(2)
+    );
     if (!run) {
       error = run.err.empty() ? run.out : run.err;
       fs::remove_all(target, ec);

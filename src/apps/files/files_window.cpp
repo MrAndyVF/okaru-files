@@ -1565,20 +1565,27 @@ namespace okaru::files {
     std::thread([this, alive, folder, archives] {
       std::vector<std::string> results;
       std::string error;
+      bool handedOff = false;
       for (const auto& archive : archives) {
         std::string result;
         std::string why;
         if (extractArchive(archive, folder, result, why)) {
           results.push_back(pathToUri(result));
+        } else if (needsPassword(why) && process::commandExists("okaru-archive")) {
+          // Comprimidos pide la contraseña y muestra el progreso.
+          (void)process::runAsync({"okaru-archive", "--extract", folder, archive});
+          handedOff = true;
         } else {
           error = fs::path(archive).filename().string() + ": " + trimmed(why);
         }
       }
-      DeferredCall::callLater([this, alive, results, error] {
+      DeferredCall::callLater([this, alive, results, error, handedOff] {
         if (alive.expired()) {
           return;
         }
-        if (error.empty()) {
+        if (error.empty() && results.empty() && handedOff) {
+          setMessage(tr("apps.files.archive.handed-off"));
+        } else if (error.empty()) {
           setMessage(tr("apps.files.archive.extracted"));
         } else {
           setMessage(tr("apps.files.archive.extract-failed", "detail", error), true);

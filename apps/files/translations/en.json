@@ -298,7 +298,8 @@
         "extracting": "Extracting {count} archive…",
         "extracting-plural": "Extracting {count} archives…",
         "extracted": "Extracted",
-        "extract-failed": "Could not extract {detail}"
+        "extract-failed": "Could not extract {detail}",
+        "handed-off": "Password protected: extracting in Archives"
       },
       "pick": {
         "title": "Choose a file",
