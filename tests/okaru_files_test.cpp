@@ -198,6 +198,11 @@ int main() {
       archiveStem("fotos.tar.gz") == "fotos" && archiveStem("x.zip") == "x" && archiveStem("nota.txt") == "nota.txt"
   );
   assert(isArchive("application/zip", "a.zip") && isArchive("", "b.tar.zst") && !isArchive("text/plain", "c.txt"));
+  assert(
+      needsPassword("a.txt: Incorrect passphrase")
+      && needsPassword("The archive header is encrypted, but currently not supported")
+      && !needsPassword("Truncated input file")
+  );
 
   // Selector: los argumentos van y vuelven iguales.
   {

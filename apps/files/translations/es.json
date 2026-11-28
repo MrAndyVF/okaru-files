@@ -298,7 +298,8 @@
         "extracting": "Extrayendo {count} comprimido…",
         "extracting-plural": "Extrayendo {count} comprimidos…",
         "extracted": "Extraído",
-        "extract-failed": "No se pudo extraer {detail}"
+        "extract-failed": "No se pudo extraer {detail}",
+        "handed-off": "Con contraseña: se extrae en Comprimidos"
       },
       "pick": {
         "title": "Elegir un archivo",

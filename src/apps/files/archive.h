@@ -21,4 +21,7 @@ namespace okaru::files {
   [[nodiscard]] bool extractArchive(const std::string& archive, const std::string& folder, std::string& result,
                                     std::string& error);
 
+  // El error de extractArchive se debe a un comprimido cifrado (zip con contraseña, 7z con cabecera cifrada…).
+  [[nodiscard]] bool needsPassword(const std::string& error);
+
 } // namespace okaru::files
