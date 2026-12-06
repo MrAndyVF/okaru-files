@@ -2876,6 +2876,18 @@ namespace okaru::files {
             .onClick = [this, scale] { openMainMenu(m_width - 250.0F * scale, 48.0F * scale); },
         })
     );
+    // OKARU: ✕ para cerrar, como en el resto de las apps. Como selector, cancela la elección.
+    header->addChild(ghost(
+        "x", tr("apps.files.close"),
+        [this] {
+          if (m_picker) {
+            DeferredCall::callLater([this] { pickFinish({}); });
+          } else {
+            m_app.quit();
+          }
+        },
+        !m_ops.busy() // no cortar una copia o un movimiento a medias
+    ));
     return header;
   }
 

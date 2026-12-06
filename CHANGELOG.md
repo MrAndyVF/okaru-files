@@ -2,6 +2,20 @@
 
 Each version has an English and a Spanish section. / Cada versión tiene una sección en inglés y otra en español.
 
+## [1.3.2] - 2026-12-06
+
+### English
+
+#### Features
+- The header has a ✕ to close the window, like the other OKARU apps. It is disabled while a copy or move is
+  running, and in the file picker it cancels the choice.
+
+### Español
+
+#### Novedades
+- La cabecera tiene una ✕ para cerrar la ventana, como las demás apps de OKARU. Se desactiva mientras hay una copia
+  o un movimiento en curso, y en el selector de archivos cancela la elección.
+
 ## [1.3.1] - 2026-11-28
 
 ### English
