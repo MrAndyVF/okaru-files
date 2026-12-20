@@ -1428,6 +1428,17 @@ namespace okaru::files {
       t.view.revealUri = result.created.front();
       t.model->reload();
     }
+    // Sin monitor de carpeta (admin://, sftp://, smb://…) lo borrado o movido no se ve hasta salir: recargar.
+    if (!result.cancelled && result.created.empty()) {
+      for (auto& t : m_tabs) {
+        if (!t->model->uri().starts_with("file://")) {
+          t->model->reload();
+          for (auto& pane : t->columns) {
+            pane.model->reload();
+          }
+        }
+      }
+    }
     m_app.requestRebuild();
   }
 
@@ -3026,7 +3037,7 @@ namespace okaru::files {
         break;
       }
       const std::string parent = parentUri(uri);
-      std::string name = parent.empty() ? (uri == "file:///"    ? tr("apps.files.places.computer")
+      std::string name = parent.empty() ? (uri == "file:///" || uri == "admin:///" ? tr("apps.files.places.computer")
                                                : current == uri ? displayNameOf(uri)
                                                                 : displayNameOf(uri))
                                         : displayNameOf(uri);
