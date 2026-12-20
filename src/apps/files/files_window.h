@@ -351,6 +351,17 @@ namespace okaru::files {
     // Barra de ruta y búsqueda.
     bool m_editingPath = false;
     std::string m_pathText;
+    // Autocompletado: carpetas que empiezan con lo escrito, en una capa bajo la barra (no reconstruye).
+    std::vector<std::string> m_pathSuggestions;
+    int m_suggestIndex = -1; // resaltada con el teclado; -1 = ninguna
+    float m_suggestScale = 1.0F;
+    Node* m_suggestLayer = nullptr;
+    Box* m_suggestBox = nullptr;
+    ContextMenuControl* m_suggestControl = nullptr;
+    [[nodiscard]] std::unique_ptr<Node> buildPathSuggestions(float scale);
+    void updatePathSuggestions();
+    void hidePathSuggestions();
+    void acceptPathSuggestion(std::size_t index);
     bool m_findOpen = false;
     bool m_findRecursive = false;
     std::string m_findText;

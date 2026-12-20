@@ -2,6 +2,7 @@
   "apps": {
     "files": {
       "title": "Archivos",
+      "admin": "Administrador",
       "back": "Atrás (Alt+Izquierda)",
       "forward": "Adelante (Alt+Derecha)",
       "up": "Carpeta superior (Alt+Arriba)",
@@ -84,6 +85,7 @@
         "open": "Abrir",
         "open-tab": "Abrir en una pestaña nueva",
         "open-window": "Abrir en una ventana nueva",
+        "open-admin": "Abrir como administrador",
         "open-with": "Abrir con…",
         "open-location": "Abrir la ubicación",
         "new-tab": "Pestaña nueva (Ctrl+T)",
