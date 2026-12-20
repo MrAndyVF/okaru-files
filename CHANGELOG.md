@@ -2,6 +2,42 @@
 
 Each version has an English and a Spanish section. / Cada versión tiene una sección en inglés y otra en español.
 
+## [1.4.0] - 2026-12-20
+
+### English
+
+#### Features
+- **Open as administrator** in the context menu of a folder and of the folder background (local folders only). It
+  opens a separate Files window on that folder through gvfs's `admin://` backend: the password is asked once with
+  the system's authentication dialog, only that window has root access (the app itself does not run as root) and
+  the window you had open stays as it was. Its path bar shows a red "Administrator" mark, and paths typed in it stay
+  in administrator mode.
+- **Path completion** in the address bar: while typing a path (`/…` or `~/…`) a list shows the matching folders
+  (hidden ones only after typing a "."). Tab completes the highlighted one, ↑/↓ choose, Enter or a click on a
+  chosen one completes it and lists its subfolders; Esc closes the list and Enter without a choice opens the path.
+
+#### Fixes
+- In locations without folder change notifications (administrator windows, sftp, smb), deleted, moved or renamed
+  items stayed visible until leaving the folder. The folder now reloads after each operation. The root of an
+  administrator window shows as "Computer" in the breadcrumbs.
+
+### Español
+
+#### Novedades
+- **Abrir como administrador** en el menú contextual de una carpeta y del fondo de la carpeta (solo carpetas
+  locales). Abre una ventana de Archivos aparte en esa carpeta con el backend `admin://` de gvfs: la contraseña se
+  pide una vez con el diálogo de autenticación del sistema, solo esa ventana accede como root (la app en sí no corre
+  como root) y la ventana que tenías abierta sigue igual. Su barra de ruta muestra la marca «Administrador» en rojo,
+  y las rutas que se escriben en ella siguen en modo administrador.
+- **Autocompletado de rutas** en la barra de direcciones: al escribir una ruta (`/…` o `~/…`) aparece la lista de
+  carpetas que coinciden (las ocultas solo si se escribe un «.»). Tab completa la resaltada, ↑/↓ eligen, Enter o un
+  clic sobre la elegida la completa y muestra sus subcarpetas; Esc cierra la lista y Enter sin elegir abre la ruta.
+
+#### Correcciones
+- En ubicaciones que no avisan de cambios en la carpeta (ventanas de administrador, sftp, smb), lo borrado, movido
+  o renombrado seguía visible hasta salir de la carpeta. Ahora la carpeta se recarga tras cada operación. La raíz de
+  una ventana de administrador se ve como «Equipo» en las migas.
+
 ## [1.3.2] - 2026-12-06
 
 ### English
