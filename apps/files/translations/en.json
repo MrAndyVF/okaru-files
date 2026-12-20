@@ -2,6 +2,7 @@
   "apps": {
     "files": {
       "title": "Files",
+      "admin": "Administrator",
       "back": "Back (Alt+Left)",
       "forward": "Forward (Alt+Right)",
       "up": "Parent folder (Alt+Up)",
@@ -84,6 +85,7 @@
         "open": "Open",
         "open-tab": "Open in new tab",
         "open-window": "Open in new window",
+        "open-admin": "Open as administrator",
         "open-with": "Open with…",
         "open-location": "Open file location",
         "new-tab": "New tab (Ctrl+T)",

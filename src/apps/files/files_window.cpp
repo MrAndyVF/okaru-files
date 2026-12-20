@@ -63,6 +63,25 @@ namespace okaru::files {
 
     std::string homeUri() { return pathToUri(g_get_home_dir()); }
 
+    // Lo que se edita en la barra: admin:///etc → /etc (no la ruta de FUSE en /run/user/…/gvfs).
+    std::string editablePath(const std::string& uri) {
+      if (!uri.starts_with("admin://")) {
+        return uriToPath(uri);
+      }
+      char* path = g_uri_unescape_string(uri.c_str() + 8, nullptr);
+      std::string out = path != nullptr && *path != '\0' ? path : "/";
+      g_free(path);
+      return out;
+    }
+
+    // «Abrir como administrador»: carpetas locales en una ventana que aún no lo es.
+    std::string adminUriFor(const std::string& uri) {
+      if (!uri.starts_with("file://")) {
+        return {};
+      }
+      return "admin" + uri.substr(4);
+    }
+
     std::string_view sortId(SortKey key) {
       switch (key) {
       case SortKey::Size:
@@ -1409,6 +1428,17 @@ namespace okaru::files {
       t.view.revealUri = result.created.front();
       t.model->reload();
     }
+    // Sin monitor de carpeta (admin://, sftp://, smb://…) lo borrado o movido no se ve hasta salir: recargar.
+    if (!result.cancelled && result.created.empty()) {
+      for (auto& t : m_tabs) {
+        if (!t->model->uri().starts_with("file://")) {
+          t->model->reload();
+          for (auto& pane : t->columns) {
+            pane.model->reload();
+          }
+        }
+      }
+    }
     m_app.requestRebuild();
   }
 
@@ -2488,6 +2518,9 @@ namespace okaru::files {
       }
       sep();
       menu.push_back({tr("apps.files.menu.terminal"), [this, here] { openTerminal(here); }});
+      if (const std::string admin = adminUriFor(here); !admin.empty()) {
+        menu.push_back({tr("apps.files.menu.open-admin"), [this, admin] { newWindow(admin); }});
+      }
       menu.push_back({tr("apps.files.menu.bookmark-toggle"), [this, here] { toggleBookmark(here); }});
       menu.push_back({tr("apps.files.menu.properties"), [this] { showProperties({}); }});
       showMenu(std::move(menu), x, y);
@@ -2511,6 +2544,9 @@ namespace okaru::files {
       menu.push_back({tr("apps.files.menu.open-window"), [this, first] {
                         newWindow(first.target.empty() ? first.uri : first.target);
                       }});
+      if (const std::string admin = adminUriFor(first.target.empty() ? first.uri : first.target); !admin.empty()) {
+        menu.push_back({tr("apps.files.menu.open-admin"), [this, admin] { newWindow(admin); }});
+      }
     } else {
       menu.push_back({tr("apps.files.menu.open-with"), [this] { openWithDialog(); }, !first.directory});
     }
@@ -2706,6 +2742,11 @@ namespace okaru::files {
     m_view = nullptr;
     m_columnViews.clear();
     m_pathInput = nullptr;
+    m_suggestLayer = nullptr;
+    m_suggestBox = nullptr;
+    m_suggestControl = nullptr;
+    m_pathSuggestions.clear();
+    m_suggestIndex = -1;
     m_findInput = nullptr;
     m_dialogInput = nullptr;
     m_statusLabel = nullptr;
@@ -2795,6 +2836,9 @@ namespace okaru::files {
     root->addChild(std::move(main));
     if (m_overlay != Overlay::None) {
       root->addChild(buildOverlay(width, height, scale));
+    }
+    if (m_editingPath) {
+      root->addChild(buildPathSuggestions(scale));
     }
     if (!m_menu.empty()) {
       root->addChild(buildMenu(width, height, scale));
@@ -2903,6 +2947,20 @@ namespace okaru::files {
         .height = Style::controlHeightSm * scale,
         .flexGrow = 1.0F,
     });
+    if (current.starts_with("admin://")) {
+      // Que nunca se confunda con una ventana normal: todo lo de aquí se hace como root.
+      auto chip = ui::row({.align = FlexAlign::Center, .gap = Style::spaceXs * scale, .paddingH = Style::spaceSm * scale});
+      chip->addChild(
+          ui::glyph({.glyph = "shield-lock", .glyphSize = 14.0F * scale, .color = colorSpecFromRole(ColorRole::Error)})
+      );
+      chip->addChild(ui::label({
+          .text = tr("apps.files.admin"),
+          .fontSize = Style::fontSizeCaption * scale,
+          .fontWeight = FontWeight::Bold,
+          .color = colorSpecFromRole(ColorRole::Error),
+      }));
+      bar->addChild(std::move(chip));
+    }
     if (m_editingPath) {
       bar->addChild(
           ui::input({
@@ -2911,18 +2969,44 @@ namespace okaru::files {
               .fontSize = Style::fontSizeBody * scale,
               .frameVisible = false,
               .flexGrow = 1.0F,
-              .onChange = [this](const std::string& value) { m_pathText = value; },
-              .onSubmit =
+              .onChange =
                   [this](const std::string& value) {
+                    m_pathText = value;
+                    updatePathSuggestions();
+                  },
+              .onSubmit =
+                  [this, current](const std::string& value) {
                     GFile* file = g_file_parse_name(value.c_str());
                     char* uri = g_file_get_uri(file);
-                    const std::string target = uri != nullptr ? uri : "";
+                    std::string target = uri != nullptr ? uri : "";
                     g_free(uri);
                     g_object_unref(file);
+                    // En una ventana de administrador las rutas escritas siguen siendo de administrador.
+                    if (current.starts_with("admin://") && target.starts_with("file://")) {
+                      target.replace(0, 4, "admin");
+                    }
                     DeferredCall::callLater([this, target] { navigate(target); });
                   },
               .onKeyEvent = [this](std::uint32_t sym, std::uint32_t) -> bool {
+                const bool suggesting = !m_pathSuggestions.empty();
+                const int count = static_cast<int>(m_pathSuggestions.size());
+                // La lista siempre resalta una (la primera al abrirse): Tab completa esa (en onKey); Enter solo
+                // la toma si se eligió con las flechas, si no abre lo escrito.
+                const int shown = suggesting ? static_cast<int>(m_suggestControl->highlightedIndex()) : 0;
+                if (suggesting && (sym == XKB_KEY_Down || sym == XKB_KEY_Up)) {
+                  m_suggestIndex = (shown + (sym == XKB_KEY_Down ? 1 : -1) + count) % count;
+                  m_suggestControl->setHighlightedIndex(static_cast<std::size_t>(m_suggestIndex));
+                  return true;
+                }
+                if (suggesting && m_suggestIndex >= 0 && (sym == XKB_KEY_Return || sym == XKB_KEY_KP_Enter)) {
+                  acceptPathSuggestion(static_cast<std::size_t>(shown));
+                  return true;
+                }
                 if (sym == XKB_KEY_Escape) {
+                  if (suggesting) {
+                    hidePathSuggestions();
+                    return true;
+                  }
                   m_editingPath = false;
                   m_app.requestRebuild();
                   return true;
@@ -2953,7 +3037,7 @@ namespace okaru::files {
         break;
       }
       const std::string parent = parentUri(uri);
-      std::string name = parent.empty() ? (uri == "file:///"    ? tr("apps.files.places.computer")
+      std::string name = parent.empty() ? (uri == "file:///" || uri == "admin:///" ? tr("apps.files.places.computer")
                                                : current == uri ? displayNameOf(uri)
                                                                 : displayNameOf(uri))
                                         : displayNameOf(uri);
@@ -3013,7 +3097,7 @@ namespace okaru::files {
         .height = Style::controlHeightSm * scale,
         .flexGrow = 1.0F,
         .onClick = [this, current](const InputArea::PointerData&) {
-          m_pathText = uriToPath(current);
+          m_pathText = editablePath(current);
           m_editingPath = true;
           m_app.requestRebuild();
         },
@@ -3021,6 +3105,116 @@ namespace okaru::files {
     rest->setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_TEXT);
     bar->addChild(std::move(rest));
     return bar;
+  }
+
+  std::unique_ptr<Node> FilesWindow::buildPathSuggestions(float scale) {
+    m_suggestScale = scale;
+    auto layer = ui::node({.out = &m_suggestLayer, .zIndex = 15, .visible = false, .participatesInLayout = false});
+    layer->addChild(
+        ui::box({
+            .out = &m_suggestBox,
+            .fill = colorSpecFromRole(ColorRole::SurfaceContainerHigh),
+            .border = colorSpecFromRole(ColorRole::OutlineVariant),
+            .borderWidth = Style::borderWidth,
+            .radius = Style::radiusLg * scale,
+        })
+    );
+    auto menu = std::make_unique<ContextMenuControl>();
+    menu->setContentScale(scale);
+    menu->setRedrawCallback([this] { m_app.invalidate(); });
+    menu->setOnActivate([this](const ContextMenuControlEntry& entry) {
+      const auto index = static_cast<std::size_t>(entry.id);
+      DeferredCall::callLater([this, index] { acceptPathSuggestion(index); });
+    });
+    m_suggestControl = static_cast<ContextMenuControl*>(layer->addChild(std::move(menu)));
+    return layer;
+  }
+
+  void FilesWindow::updatePathSuggestions() {
+    m_pathSuggestions.clear();
+    m_suggestIndex = -1;
+    // Solo rutas locales escritas a mano (/… o ~/…): listar una carpeta local es inmediato.
+    const std::string typed = m_pathText == "~" ? "~/" : m_pathText;
+    const auto slash = typed.rfind('/');
+    if (slash != std::string::npos && (typed.starts_with('/') || typed.starts_with("~/"))) {
+      const std::string prefix = typed.substr(0, slash + 1);
+      const std::string partial = typed.substr(slash + 1);
+      const std::string dir = prefix.starts_with('~') ? g_get_home_dir() + prefix.substr(1) : prefix;
+      gchar* wanted = g_utf8_casefold(partial.c_str(), -1);
+      std::error_code ec;
+      for (fs::directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end;
+           !ec && it != end && m_pathSuggestions.size() < 500; it.increment(ec)) {
+        std::error_code typeEc;
+        const std::string name = it->path().filename().string();
+        if (!it->is_directory(typeEc) || (name.starts_with('.') && !partial.starts_with('.'))) {
+          continue;
+        }
+        gchar* folded = g_utf8_casefold(name.c_str(), -1);
+        if (g_str_has_prefix(folded, wanted)) {
+          m_pathSuggestions.push_back(prefix + name + "/");
+        }
+        g_free(folded);
+      }
+      g_free(wanted);
+      std::ranges::sort(m_pathSuggestions, [](const std::string& a, const std::string& b) {
+        return g_utf8_collate(a.c_str(), b.c_str()) < 0;
+      });
+    }
+    if (m_suggestLayer == nullptr || m_suggestControl == nullptr || m_pathInput == nullptr) {
+      return;
+    }
+    if (m_pathSuggestions.empty()) {
+      hidePathSuggestions();
+      return;
+    }
+
+    std::vector<ContextMenuControlEntry> entries;
+    for (std::size_t i = 0; i < m_pathSuggestions.size(); ++i) {
+      const std::string& full = m_pathSuggestions[i];
+      const auto start = full.rfind('/', full.size() - 2);
+      entries.push_back({.id = static_cast<std::int32_t>(i), .label = full.substr(start + 1)});
+    }
+    const float scale = m_suggestScale;
+    const Node* bar = m_pathInput->parent() != nullptr ? m_pathInput->parent() : m_pathInput;
+    float x = 0.0F;
+    float y = 0.0F;
+    Node::absolutePosition(bar, x, y);
+    const float width = std::max(bar->width(), 240.0F * scale);
+    const std::size_t visible = std::min<std::size_t>(entries.size(), 8);
+    const float height = ContextMenuControl::preferredHeight(entries, visible, scale);
+    m_suggestControl->setMenuWidth(width);
+    m_suggestControl->setMaxVisible(visible);
+    m_suggestControl->setEntries(std::move(entries));
+    m_suggestControl->setPosition(0.0F, 0.0F);
+    m_suggestControl->setSize(width, height);
+    m_suggestBox->setPosition(0.0F, 0.0F);
+    m_suggestBox->setSize(width, height);
+    m_suggestLayer->setPosition(x, y + bar->height() + Style::spaceXs * scale);
+    m_suggestLayer->setSize(width, height);
+    m_suggestLayer->setVisible(true);
+    m_suggestLayer->markLayoutDirty();
+    m_app.invalidate();
+  }
+
+  void FilesWindow::hidePathSuggestions() {
+    m_pathSuggestions.clear();
+    m_suggestIndex = -1;
+    if (m_suggestLayer != nullptr) {
+      m_suggestLayer->setVisible(false);
+      m_suggestLayer->markLayoutDirty();
+      m_app.invalidate();
+    }
+  }
+
+  void FilesWindow::acceptPathSuggestion(std::size_t index) {
+    if (index >= m_pathSuggestions.size() || m_pathInput == nullptr) {
+      return;
+    }
+    // Completa la ruta y sigue proponiendo dentro de esa carpeta; Enter la abre.
+    m_pathText = m_pathSuggestions[index];
+    m_pathInput->setValue(m_pathText);
+    m_app.focus(m_pathInput->inputArea());
+    updatePathSuggestions();
   }
 
   std::unique_ptr<Node> FilesWindow::buildFindBar(float scale) {
@@ -5336,6 +5530,11 @@ namespace okaru::files {
       }
       return false;
     }
+    // Tab completa la ruta (si llega al despachador, mueve el foco y cierra la barra).
+    if (m_editingPath && !m_pathSuggestions.empty() && m_suggestControl != nullptr && sym == XKB_KEY_Tab && mods == 0) {
+      acceptPathSuggestion(m_suggestControl->highlightedIndex());
+      return true;
+    }
     if (textFocused()) {
       return false;
     }
@@ -5343,7 +5542,7 @@ namespace okaru::files {
     const auto key = [&](std::uint32_t k, std::uint32_t m) { return sym == k && mods == m; };
     const std::string here = tab().model->uri();
     if (key(XKB_KEY_l, KeyMod::Ctrl) || key(XKB_KEY_d, KeyMod::Alt)) {
-      m_pathText = uriToPath(here);
+      m_pathText = editablePath(here);
       m_editingPath = true;
       m_app.requestRebuild();
       return true;
