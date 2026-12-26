@@ -8,12 +8,12 @@ url='https://github.com/MrAndyVF/okaru-files'
 license=(MIT)
 # Sin ABI estable: depende de la versión exacta del núcleo con el que se compiló (la instalada al compilar).
 _core=$(pacman -Q okaru-core 2>/dev/null | cut -d' ' -f2)
-depends=("okaru-core${_core:+=$_core}")
+# gvfs: sin él, Recientes, la papelera, la red y los discos extraíbles dan «Operation not supported».
+depends=("okaru-core${_core:+=$_core}" gvfs)
 makedepends=(meson ninja pkgconf okaru-core tomlplusplus nlohmann-json) # nlohmann-json: la piden las cabeceras del núcleo (okaru-core <= 1.2.4 no la declaraba)
 optdepends+=('kdeconnect: teléfonos / phones')
 optdepends+=('sshfs: archivos del teléfono / phone files')
-optdepends+=('gvfs: papelera, recientes, red y unidades extraíbles / trash, recent, network and removable drives'
-            'gvfs-smb: carpetas compartidas de Windows y Samba / Windows and Samba shares'
+optdepends+=('gvfs-smb: carpetas compartidas de Windows y Samba / Windows and Samba shares'
             'gvfs-nfs: carpetas compartidas NFS / NFS shares'
             'gvfs-mtp: teléfonos y cámaras por cable USB / phones and cameras over USB'
             'gvfs-wsdd: equipos Windows de la red / Windows computers on the network'
