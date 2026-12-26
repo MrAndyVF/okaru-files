@@ -2,6 +2,18 @@
 
 Each version has an English and a Spanish section. / Cada versión tiene una sección en inglés y otra en español.
 
+## [1.4.1] - 2026-12-26
+
+### English
+
+#### Fixes
+- **Recent** failed with "Operation not supported" on systems without gvfs. It is now a required dependency.
+
+### Español
+
+#### Correcciones
+- **Recientes** fallaba con «Operation not supported» en equipos sin gvfs. Ahora es una dependencia obligatoria.
+
 ## [1.4.0] - 2026-12-20
 
 ### English
