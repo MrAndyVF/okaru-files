@@ -73,6 +73,7 @@ namespace okaru::files {
     [[nodiscard]] int pickerExitCode() const noexcept { return m_pickResult; }
     // Tras abrir las carpetas: la pestaña i selecciona items[i] al cargar; con properties, abre sus propiedades.
     void revealItems(const std::vector<std::string>& items, std::vector<std::string> properties);
+    void emptyTrash(); // pide confirmación
     ~FilesWindow();
 
   private:
@@ -209,7 +210,6 @@ namespace okaru::files {
     void trashSelection();
     void deleteSelection();
     void restoreSelection();
-    void emptyTrash();
     void clearRecent();
     void createLink();
     void showProperties(std::vector<std::string> uris);

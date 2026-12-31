@@ -2,6 +2,24 @@
 
 Each version has an English and a Spanish section. / Cada versión tiene una sección en inglés y otra en español.
 
+## [1.5.0] - 2026-12-31
+
+### English
+
+#### Changes
+- **Tabs** share the whole width instead of leaving a gap at the end, and sit above the folder rather than over the
+  sidebar. Middle click closes one, and the personal folder's tab is called "Home".
+- The open place carries the accent mark used in Settings, and section titles are no longer in capitals.
+- `okaru-files --empty-trash trash:///` opens the trash and asks whether to empty it; the dock's trash menu uses it.
+
+### Español
+
+#### Cambios
+- **Las pestañas** se reparten todo el ancho en vez de dejar un hueco al final, y van sobre la carpeta y no por encima
+  de la barra lateral. El clic central cierra una, y la de la carpeta personal se llama «Carpeta personal».
+- El lugar abierto lleva la marca de acento de Ajustes, y los títulos de sección ya no van en mayúsculas.
+- `okaru-files --empty-trash trash:///` abre la papelera y pregunta si vaciarla; lo usa el menú de la papelera del dock.
+
 ## [1.4.1] - 2026-12-26
 
 ### English

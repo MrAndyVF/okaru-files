@@ -63,6 +63,9 @@ int main(int argc, char* argv[]) {
   if (revealing) {
     window.revealItems(targets.items, args.front() == "--properties" ? items : std::vector<std::string>{});
   }
+  if (!args.empty() && args.front() == "--empty-trash") { // menú de la papelera del dock
+    window.emptyTrash();
+  }
   const int code = app.run();
   return picking ? window.pickerExitCode() : code;
 }

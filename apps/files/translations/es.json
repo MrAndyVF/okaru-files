@@ -37,10 +37,10 @@
         "type": "Ordenar por tipo"
       },
       "section": {
-        "places": "LUGARES",
-        "bookmarks": "MARCADORES",
-        "devices": "DISPOSITIVOS",
-        "network": "RED"
+        "places": "Lugares",
+        "bookmarks": "Marcadores",
+        "devices": "Dispositivos",
+        "network": "Red"
       },
       "places": {
         "used": "{percent} %",
@@ -257,7 +257,7 @@
       "connect": {
         "title": "Conectar a servidor",
         "available": "Disponibles en este equipo: {schemes}",
-        "recent": "SERVIDORES RECIENTES",
+        "recent": "Servidores recientes",
         "no-scheme": "Escribe la dirección con su protocolo, p. ej. smb://servidor/carpeta",
         "missing": "{scheme}:// no está disponible: instala el paquete {package}",
         "connecting": "Conectando con {address}…"
