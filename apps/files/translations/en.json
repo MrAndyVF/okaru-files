@@ -37,10 +37,10 @@
         "type": "Sort by type"
       },
       "section": {
-        "places": "PLACES",
-        "bookmarks": "BOOKMARKS",
-        "devices": "DEVICES",
-        "network": "NETWORK"
+        "places": "Places",
+        "bookmarks": "Bookmarks",
+        "devices": "Devices",
+        "network": "Network"
       },
       "places": {
         "used": "{percent}%",
@@ -257,7 +257,7 @@
       "connect": {
         "title": "Connect to server",
         "available": "Available here: {schemes}",
-        "recent": "RECENT SERVERS",
+        "recent": "Recent servers",
         "no-scheme": "Type the address with its protocol, e.g. smb://server/folder",
         "missing": "{scheme}:// is not available: install the {package} package",
         "connecting": "Connecting to {address}…"

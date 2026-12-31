@@ -1847,7 +1847,7 @@ namespace okaru::files {
     std::string target = request.targetUri.empty() ? m_dropPlace : request.targetUri;
     m_dropPlace.clear();
     for (auto& row : m_placeRows) {
-      row.background->setFill(row.active ? colorSpecFromRole(ColorRole::Primary, 0.16F) : clearColorSpec());
+      row.background->setFill(row.active ? colorSpecFromRole(ColorRole::PrimaryContainer) : clearColorSpec());
     }
     if (target.empty() || request.uris.empty()) {
       m_app.invalidate();
@@ -1891,7 +1891,7 @@ namespace okaru::files {
       for (auto& row : m_placeRows) {
         row.background->setFill(
             row.uri == hovered && !hovered.empty() ? colorSpecFromRole(ColorRole::Primary, 0.32F)
-                : row.active                       ? colorSpecFromRole(ColorRole::Primary, 0.16F)
+                : row.active                       ? colorSpecFromRole(ColorRole::PrimaryContainer)
                                                    : clearColorSpec()
         );
       }
@@ -2792,18 +2792,6 @@ namespace okaru::files {
     auto main = ui::column({.align = FlexAlign::Stretch, .gap = 0.0F, .width = width, .height = height});
     Node* header = main->addChild(buildHeader(width, scale));
     m_app.setDragNode(header);
-    if (m_tabs.size() > 1) {
-      apps::TabStripProps props{
-          .active = m_active,
-          .closeTooltip = tr("apps.files.close-tab"),
-          .onActivate = [this](std::size_t i) { activateTab(i); },
-          .onClose = [this](std::size_t i) { closeTab(i); },
-      };
-      for (const auto& t : m_tabs) {
-        props.tabs.push_back({displayNameOf(t->model->uri()), shownPath(t->model->uri())});
-      }
-      main->addChild(apps::tabStrip(m_app.renderer(), width, scale, std::move(props)));
-    }
     if (m_findOpen) {
       main->addChild(buildFindBar(scale));
     }
@@ -2828,9 +2816,23 @@ namespace okaru::files {
       holder->addChild(std::move(sidebar));
       body->addChild(std::move(holder));
     }
-    body->addChild(
-        buildBody(width - (sidebarSpace ? kSidebarWidth * scale : 0.0F), height, scale)
-    );
+    // Las pestañas van sobre el contenido, que es lo que cambian; la barra lateral es de toda la ventana.
+    auto content = ui::column({.align = FlexAlign::Stretch, .gap = 0.0F, .flexGrow = 1.0F});
+    if (m_tabs.size() > 1) {
+      apps::TabStripProps props{
+          .active = m_active,
+          .closeTooltip = tr("apps.files.close-tab"),
+          .onActivate = [this](std::size_t i) { activateTab(i); },
+          .onClose = [this](std::size_t i) { closeTab(i); },
+      };
+      for (const auto& t : m_tabs) {
+        const std::string& uri = t->model->uri();
+        props.tabs.push_back({uri == homeUri() ? tr("apps.files.places.home") : displayNameOf(uri), shownPath(uri)});
+      }
+      content->addChild(apps::tabStrip(m_app.renderer(), width, scale, std::move(props)));
+    }
+    content->addChild(buildBody(width - (sidebarSpace ? kSidebarWidth * scale : 0.0F), height, scale));
+    body->addChild(std::move(content));
     main->addChild(std::move(body));
     main->addChild(m_picker ? buildPickerBar(scale) : buildStatus(width, scale));
     root->addChild(std::move(main));
@@ -2854,7 +2856,7 @@ namespace okaru::files {
           .glyph = glyph,
           .enabled = enabled,
           .selected = on,
-          .variant = on ? ButtonVariant::Secondary : ButtonVariant::Ghost,
+          .variant = ButtonVariant::Ghost,
           .tooltip = std::move(tooltip),
           .onClick = std::move(onClick),
       });
@@ -3084,7 +3086,8 @@ namespace okaru::files {
               .fontSize = Style::fontSizeCaption * scale,
               .glyphSize = i == 0 && target == home ? std::optional<float>(14.0F * scale) : std::nullopt,
               .controlHeight = (Style::controlHeightSm - 6.0F) * scale,
-              .variant = last ? ButtonVariant::Secondary : ButtonVariant::Ghost,
+              .selected = last,
+              .variant = ButtonVariant::Ghost,
               .maxWidth = 200.0F * scale,
               .paddingH = Style::spaceSm * scale,
               .onClick = [this, target] { DeferredCall::callLater([this, target] { navigate(target); }); },
@@ -3185,6 +3188,7 @@ namespace okaru::files {
     m_suggestControl->setMenuWidth(width);
     m_suggestControl->setMaxVisible(visible);
     m_suggestControl->setEntries(std::move(entries));
+    m_suggestControl->setHighlightedIndex(0); // Tab completa la primera
     m_suggestControl->setPosition(0.0F, 0.0F);
     m_suggestControl->setSize(width, height);
     m_suggestBox->setPosition(0.0F, 0.0F);
@@ -3277,7 +3281,7 @@ namespace okaru::files {
             .glyph = "folders",
             .fontSize = Style::fontSizeCaption * scale,
             .selected = m_findRecursive,
-            .variant = m_findRecursive ? ButtonVariant::Secondary : ButtonVariant::Ghost,
+            .variant = ButtonVariant::Ghost,
             .tooltip = tr("apps.files.find.recursive-hint"),
             .onClick = [this] {
               m_findRecursive = !m_findRecursive;
@@ -3318,7 +3322,6 @@ namespace okaru::files {
     m_sidebar = !m_sidebar;
     if (m_sidebarButton != nullptr) {
       m_sidebarButton->setSelected(m_sidebar);
-      m_sidebarButton->setVariant(m_sidebar ? ButtonVariant::Secondary : ButtonVariant::Ghost);
     }
     AnimationManager* anim = m_sidebarHolder != nullptr ? m_sidebarHolder->animationManager() : nullptr;
     if (anim == nullptr || m_sidebarContent == nullptr) {
@@ -3379,16 +3382,25 @@ namespace okaru::files {
       row->addChild(
           ui::box({
               .out = &background,
-              .fill = active ? colorSpecFromRole(ColorRole::Primary, 0.16F) : clearColorSpec(),
+              .fill = active ? colorSpecFromRole(ColorRole::PrimaryContainer) : clearColorSpec(),
               .radius = Style::radiusMd * scale,
               .width = (kSidebarWidth - 2.0F * Style::spaceSm) * scale,
               .height = rowHeight,
           })
       );
+      if (active) { // la misma marca que en Ajustes
+        row->addChild(
+            ui::box({
+                .fill = colorSpecFromRole(ColorRole::Primary),
+                .width = Style::accentMarkWidth * scale,
+                .height = rowHeight,
+            })
+        );
+      }
       auto content = ui::row({
           .align = FlexAlign::Center,
           .gap = Style::spaceSm * scale,
-          .paddingH = Style::spaceSm * scale,
+          .paddingH = Style::spaceMd * scale,
           .width = (kSidebarWidth - 2.0F * Style::spaceSm) * scale,
           .height = rowHeight,
       });
@@ -3486,7 +3498,7 @@ namespace okaru::files {
           .onEnter =
               [background, active](const InputArea::PointerData&) {
                 if (!active) {
-                  background->setFill(colorSpecFromRole(ColorRole::OnSurface, 0.06F));
+                  background->setFill(colorSpecFromRole(ColorRole::SurfaceContainerHigh));
                 }
               },
           .onLeave =
@@ -3595,7 +3607,7 @@ namespace okaru::files {
             {.align = FlexAlign::Center,
              .gap = Style::spaceSm * scale,
              .paddingH = Style::spaceMd * scale,
-             .fill = active ? colorSpecFromRole(ColorRole::Primary, 0.14F)
+             .fill = active ? colorSpecFromRole(ColorRole::PrimaryContainer)
                             : colorSpecFromRole(ColorRole::SurfaceContainerLow),
              .height = 28.0F * scale},
             ui::glyph(
